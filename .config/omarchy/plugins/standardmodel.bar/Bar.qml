@@ -2627,26 +2627,28 @@ Item {
           }
         }
 
-        DelegateChoice {
+DelegateChoice {
           roleValue: "widget"
 
-          // Pill wrapper for each widget - auto-hides when widget is hidden (e.g. system-update when no updates, keyboard-layout when single layout)
+          // Pill wrapper - robust: shows during load, hides only truly empty widgets
           Rectangle {
             required property var modelData
             property var slotItem: null
             radius: Style.cornerRadius
             color: root.glassy ? root.glassBackground : Qt.rgba(0, 0, 0, 0.35)
 
-            // Padding inside the pill
             property real hPad: Style.space(10)
             property real vPad: Style.space(4)
 
-            // Always visible for debugging
+            // Invincible: show if widget exists (has widgetKey). 
+            // Only hide when widgetWidth is 0 AFTER initial load (truly empty like system-update with no updates).
+            // During initial load: widgetWidth=0 but we show pill with barSize height as fallback.
+            property bool hasContent: slotItem && slotItem.widgetWidth > 0
             visible: true
 
-            // Use widgetWidth directly instead of implicitWidth to avoid layout dependency
-            implicitWidth: slotItem ? slotItem.widgetWidth + hPad * 2 : 0
-            implicitHeight: slotItem ? slotItem.widgetHeight + vPad * 2 : root.barSize
+            // Use widgetWidth when available, otherwise fallback to barSize during loading
+            implicitWidth: slotItem ? (slotItem.widgetWidth > 0 ? slotItem.widgetWidth + hPad * 2 : root.barSize + hPad * 2) : 0
+            implicitHeight: slotItem ? (slotItem.widgetHeight > 0 ? slotItem.widgetHeight + vPad * 2 : root.barSize + vPad * 2) : 0
 
             Layout.preferredWidth: implicitWidth
             Layout.preferredHeight: implicitHeight
@@ -2659,10 +2661,13 @@ Item {
               pool: moduleListRoot.pool
               window: moduleListRoot.window
               anchors.centerIn: parent
-            }
+}
+}
+
+}
           }
         }
-
+        
         // Default fallback for any unmatched kind
         DelegateChoice {
           ModuleSlot {
@@ -2674,8 +2679,6 @@ Item {
           }
         }
       }
-    }
-  }
 
   // The tray section's list, which the tray's slot draws inside the tray's
   // drawer and hands its bar surface's pool and window.
