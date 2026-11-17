@@ -48,7 +48,7 @@
       ],
       "left": [
         {
-          "id": "omarchy.menu"
+          "id": "standardmodel.menu"
         },
         {
           "id": "omarchy.workspaces"
@@ -83,7 +83,7 @@
         }
       ]
     },
-    "position": "right"
+    "position": "top"
   },
   "dock": {
     "pinned": [
@@ -102,5 +102,11 @@
     "screensaver": 150
   },
   "plugins": [],
-  "version": 1
+  "version": 1,
+  "disabledPlugins": [
+    "omarchy.menu"
+  ],
+  "cloneSourceRestores": [
+    "standardmodel.menu"
+  ]
 }
