@@ -271,14 +271,26 @@ BarWidget {
 
         bar: root.bar
         text: shown ? root.modeGlyph(root.activeMode) : (slot === root.slots ? "0" : String(slot))
-        opacity: occupied || shown ? 1 : 0.5
+        opacity: shown ? 1 : 0.6
         horizontalMargin: 6
         verticalPadding: 6
 
-        // Rectangular for active/occupied, circular for empty
-        property bool isActive: shown || occupied
-        fixedWidth: root.vertical ? root.barSize : (isActive ? Style.space(20) : root.barSize)
+        // Active = wider rectangular with highlight, others = square
+        property bool isActive: shown
+        active: shown
+        fixedWidth: root.vertical ? root.barSize : (isActive ? Style.space(28) : root.barSize)
         fixedHeight: root.barSize
+
+        // Obvious colored background for active workspace
+        Rectangle {
+          anchors.fill: parent
+          radius: shown ? Style.cornerRadius : width / 2
+          color: shown ? (root.bar ? root.bar.urgent : "#FFD60A") : "transparent"
+          z: -1
+          Behavior on opacity {
+            NumberAnimation { duration: Style.duration(140) }
+          }
+        }
 
         onPressed: function() {
           if (shown) root.cycleLayout()
