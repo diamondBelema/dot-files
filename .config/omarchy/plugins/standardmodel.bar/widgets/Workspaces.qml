@@ -274,8 +274,12 @@ BarWidget {
         opacity: occupied || shown ? 1 : 0.5
         horizontalMargin: 6
         verticalPadding: 6
-        fixedWidth: root.vertical ? root.barSize : Style.space(20)
+
+        // Rectangular for active/occupied, circular for empty
+        property bool isActive: shown || occupied
+        fixedWidth: root.vertical ? root.barSize : (isActive ? Style.space(20) : root.barSize)
         fixedHeight: root.barSize
+
         onPressed: function() {
           if (shown) root.cycleLayout()
           else root.focusWorkspace(modelData)
