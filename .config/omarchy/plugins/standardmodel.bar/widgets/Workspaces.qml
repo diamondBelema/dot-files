@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 
 BarWidget {
@@ -241,8 +242,76 @@ BarWidget {
 
   readonly property real trailingGap: root.vertical ? 0 : Style.spaceReal(1.5)
 
+  // ---- sliding capsule ---------------------------------------------------
+  // One shell holds every slot; a single highlight slides between the active
+  // ones. Widths are known here, so the highlight can be placed without
+  // reaching into the delegates.
+  readonly property color barForeground: root.bar ? root.bar.barForeground : Commons.Color.foreground
+  readonly property int idleExtent: root.barSize
+  readonly property int activeExtent: Style.space(34)
+  readonly property int capsuleInset: Style.space(2)
+  readonly property int activeIndex: root.workspaceIds().indexOf(root.activeWorkspaceId())
+  readonly property int guestStart: {
+    var ids = root.workspaceIds()
+    for (var i = 1; i < ids.length; i++)
+      if (root.blockOf(ids[i]) !== root.block) return i
+    return -1
+  }
+
+  function extentAt(index) {
+    return index === root.activeIndex ? root.activeExtent : root.idleExtent
+  }
+
+  // Gap before a slot: the grid's own spacing, plus the gap that sets visiting
+  // workspaces apart from the monitor's own.
+  function gapBefore(index) {
+    var base = root.vertical ? Style.space(2) : Style.space(1)
+    return base + (index === root.guestStart ? Style.space(6) : 0)
+  }
+
+  function offsetAt(index) {
+    var offset = 0
+    for (var i = 0; i < index; i++) offset += root.extentAt(i) + root.gapBefore(i + 1)
+    return offset
+  }
+
   implicitWidth: grid.implicitWidth + trailingGap
   implicitHeight: grid.implicitHeight
+
+  Rectangle {
+    id: capsuleShell
+    anchors.fill: grid
+    radius: Math.min(width, height) / 2
+    color: Util.alpha(root.barForeground, 0.045)
+    border.color: Util.alpha(root.barForeground, 0.10)
+    border.width: Style.spacing.hairline
+  }
+
+  Rectangle {
+    id: capsuleHighlight
+    visible: root.activeIndex >= 0
+    x: root.vertical ? root.capsuleInset : root.offsetAt(root.activeIndex) + root.capsuleInset
+    y: root.vertical ? root.offsetAt(root.activeIndex) + root.capsuleInset : root.capsuleInset
+    width: root.vertical ? grid.width - root.capsuleInset * 2 : root.extentAt(root.activeIndex) - root.capsuleInset * 2
+    height: root.vertical ? root.extentAt(root.activeIndex) - root.capsuleInset * 2 : grid.height - root.capsuleInset * 2
+    radius: Math.min(width, height) / 2
+    color: Util.alpha(root.barForeground, 0.16)
+    border.color: Util.alpha(root.barForeground, 0.20)
+    border.width: Style.spacing.hairline
+
+    Behavior on x {
+      NumberAnimation { duration: Style.duration(170); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
+    }
+    Behavior on y {
+      NumberAnimation { duration: Style.duration(170); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
+    }
+    Behavior on width {
+      NumberAnimation { duration: Style.duration(170); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
+    }
+    Behavior on height {
+      NumberAnimation { duration: Style.duration(170); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
+    }
+  }
 
   GridLayout {
     id: grid
@@ -262,34 +331,41 @@ BarWidget {
         readonly property bool occupied: workspace !== null && workspace.toplevels.values.length > 0
         readonly property bool shown: root.monitor !== null && root.monitor.activeWorkspace !== null && root.monitor.activeWorkspace.id === modelData
         readonly property int slot: root.slotOf(modelData)
-        readonly property bool firstGuest: root.blockOf(modelData) !== root.block && index > 0 && root.blockOf(root.workspaceIds()[index - 1]) === root.block
         required property int index
 
         // A gap sets visiting workspaces apart from the monitor's own.
-        Layout.leftMargin: firstGuest && !root.vertical ? Style.space(6) : 0
-        Layout.topMargin: firstGuest && root.vertical ? Style.space(6) : 0
+        Layout.leftMargin: index === root.guestStart && !root.vertical ? Style.space(6) : 0
+        Layout.topMargin: index === root.guestStart && root.vertical ? Style.space(6) : 0
 
         bar: root.bar
-        text: shown ? root.modeGlyph(root.activeMode) : (slot === root.slots ? "0" : String(slot))
-        opacity: shown ? 1 : 0.6
+        text: slot === root.slots ? "0" : String(slot)
+        opacity: shown ? 1 : (occupied ? 0.85 : 0.45)
         horizontalMargin: 6
         verticalPadding: 6
 
-        // Active = wider rectangular with highlight, others = square
-        property bool isActive: shown
+        // The sliding highlight behind the row already marks the active slot.
         active: shown
-        fixedWidth: root.vertical ? root.barSize : (isActive ? Style.space(28) : root.barSize)
-        fixedHeight: root.barSize
+        useActiveColor: false
+        fixedWidth: root.vertical ? root.barSize : root.extentAt(index)
+        fixedHeight: root.vertical ? root.extentAt(index) : root.barSize
 
-        // Obvious colored background for active workspace
+        Behavior on fixedWidth {
+          NumberAnimation { duration: Style.duration(170); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
+        }
+        Behavior on fixedHeight {
+          NumberAnimation { duration: Style.duration(170); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
+        }
+
+        // A dot under the number says the workspace holds windows.
         Rectangle {
-          anchors.fill: parent
-          radius: shown ? Style.cornerRadius : width / 2
-          color: shown ? (root.bar ? root.bar.urgent : "#FFD60A") : "transparent"
-          z: -1
-          Behavior on opacity {
-            NumberAnimation { duration: Style.duration(140) }
-          }
+          visible: occupied && !shown
+          width: Style.space(4)
+          height: width
+          radius: width / 2
+          color: root.barForeground
+          opacity: 0.5
+          x: root.vertical ? parent.width - width - Style.space(3) : (parent.width - width) / 2
+          y: root.vertical ? (parent.height - height) / 2 : parent.height - height - Style.space(2)
         }
 
         onPressed: function() {
