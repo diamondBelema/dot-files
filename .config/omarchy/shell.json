@@ -8,7 +8,7 @@
           "format": "dddd HH:mm",
           "formatAlt": "d MMMM 'W'ww yyyy",
           "id": "omarchy.clock",
-          "verticalFormat": "HH\n\u2014\nmm"
+          "verticalFormat": "HH\n—\nmm"
         }
       ],
       "centerBegin": [
@@ -109,15 +109,25 @@
   "plugins": [
     {
       "id": "standardmodel.emojis"
+    },
+    {
+      "id": "standardmodel.image-picker"
+    },
+    {
+      "id": "standardmodel.dock"
     }
   ],
   "version": 1,
   "disabledPlugins": [
     "omarchy.menu",
-    "omarchy.emojis"
+    "omarchy.emojis",
+    "omarchy.image-picker",
+    "omarchy.dock"
   ],
   "cloneSourceRestores": [
     "standardmodel.menu",
-    "standardmodel.emojis"
+    "standardmodel.emojis",
+    "standardmodel.image-picker",
+    "standardmodel.dock"
   ]
 }
