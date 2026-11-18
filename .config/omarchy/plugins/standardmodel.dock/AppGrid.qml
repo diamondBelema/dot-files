@@ -46,19 +46,19 @@ Item {
   readonly property int headerSpacing: Style.spacing.xl
   readonly property int screenMargin: Style.space(40)
 
-  // The card fits whole columns, and the grid sits centered in it so any
-  // leftover width splits evenly on both sides.
-  readonly property int gridCardWidth: Math.min(panel.width - screenMargin * 2, maxColumns * cellWidth + inset * 2)
+  // Shared with the menu, emojis, and clipboard: fixed outer width plus a
+  // fixed wallpaper rail. Columns drop out of whatever width is left; the
+  // height follows how many app rows are actually shown.
+  readonly property int sharedCardWidth: Math.min(Style.space(1000), panel.width - screenMargin * 2)
+  readonly property int previewWidth: Style.space(320)
+  readonly property int previewGap: Style.space(12)
+  readonly property bool previewVisible: root.sharedCardWidth >= root.previewGap + root.previewWidth + maxColumns * cellWidth + inset * 2
+  readonly property int gridCardWidth: root.sharedCardWidth - (root.previewVisible ? root.previewGap + root.previewWidth : 0)
   readonly property int columns: Math.max(1, Math.floor((gridCardWidth - inset * 2) / cellWidth))
   readonly property int gridWidth: columns * cellWidth
-
-  // The current wallpaper sits beside the grid, as it does in the menu. It
-  // drops away rather than squeezing the grid on a narrow screen.
-  readonly property int previewWidth: Style.space(260)
-  readonly property int previewGap: Style.space(12)
-  readonly property bool previewVisible: root.gridCardWidth + root.previewGap + root.previewWidth <= panel.width - root.screenMargin * 2
   readonly property int cardWidth: root.gridCardWidth + (root.previewVisible ? root.previewGap + root.previewWidth : 0)
-  readonly property int cardHeight: Math.min(panel.height - screenMargin * 2, inset * 2 + headerHeight + headerSpacing + visibleRows * cellHeight)
+  readonly property int gridRows: Math.max(1, Math.min(visibleRows, Math.ceil(apps.length / Math.max(1, columns))))
+  readonly property int cardHeight: Math.min(panel.height - screenMargin * 2, inset * 2 + headerHeight + headerSpacing + gridRows * cellHeight)
 
   // ---- wallpaper preview -------------------------------------------------
   readonly property string stateHome: Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")
@@ -324,7 +324,7 @@ Item {
         id: gridColumn
         width: root.gridWidth
         anchors.left: parent.left
-        anchors.leftMargin: card.contentLeftInset + (root.previewVisible ? 0 : Math.max(0, (parent.width - card.contentLeftInset - card.contentRightInset - root.gridWidth) / 2))
+        anchors.leftMargin: card.contentLeftInset + Math.max(0, (root.gridCardWidth - card.contentLeftInset - card.contentRightInset - root.gridWidth) / 2)
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         anchors.topMargin: card.contentTopInset

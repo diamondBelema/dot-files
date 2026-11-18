@@ -1,6 +1,6 @@
 {
   "bar": {
-    "background": "glassy",
+    "background": "opaque",
     "id": "standardmodel.bar",
     "layout": {
       "center": [
@@ -90,6 +90,20 @@
     },
     "position": "top"
   },
+  "cloneSourceRestores": [
+    "standardmodel.menu",
+    "standardmodel.emojis",
+    "standardmodel.image-picker",
+    "standardmodel.dock",
+    "standardmodel.clipboard"
+  ],
+  "disabledPlugins": [
+    "omarchy.menu",
+    "omarchy.emojis",
+    "omarchy.image-picker",
+    "omarchy.dock",
+    "omarchy.clipboard"
+  ],
   "dock": {
     "pinned": [
       "org.gnome.Nautilus",
@@ -115,19 +129,10 @@
     },
     {
       "id": "standardmodel.dock"
+    },
+    {
+      "id": "standardmodel.clipboard"
     }
   ],
-  "version": 1,
-  "disabledPlugins": [
-    "omarchy.menu",
-    "omarchy.emojis",
-    "omarchy.image-picker",
-    "omarchy.dock"
-  ],
-  "cloneSourceRestores": [
-    "standardmodel.menu",
-    "standardmodel.emojis",
-    "standardmodel.image-picker",
-    "standardmodel.dock"
-  ]
+  "version": 1
 }

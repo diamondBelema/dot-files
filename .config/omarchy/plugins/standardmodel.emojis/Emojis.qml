@@ -37,12 +37,20 @@ Item {
   property int contentMargin: Style.spacing.panelPadding
   property int headerHeight: Math.max(Style.space(34), Style.font.title + Style.spacing.controlPaddingY * 2)
   property int contentSpacing: Style.spacing.md
-  property int cardWidth: Math.min(Style.space(400), panel.width - Style.gapsOut * 2)
-  property int cardHeight: Math.min(Style.space(500), panel.height - Style.gapsOut * 2)
+  // Shared with the menu, app grid, and clipboard: fixed outer width plus a
+  // fixed wallpaper rail. Only the height follows the content.
+  readonly property int sharedCardWidth: Math.min(Style.space(1000), panel.width - Style.gapsOut * 2)
+  property int cardWidth: root.sharedCardWidth - (root.previewVisible ? root.previewGap + root.previewWidth : 0)
+  property int cardHeight: root.dynamicCardHeight
 
   property int cellWidth: Math.max(Style.space(44), Style.font.display + Style.spacing.md)
   property int cellHeight: Math.max(Style.space(44), Style.font.display + Style.spacing.md)
-  property int columns: Math.floor((cardWidth - contentMargin * 2) / cellWidth)
+  property int columns: Math.max(1, Math.floor((cardWidth - contentMargin * 2) / cellWidth))
+
+  readonly property int maxCardHeight: Math.min(Style.space(500), panel.height - Style.gapsOut * 2)
+  readonly property int maxGridRows: Math.max(2, Math.floor((maxCardHeight - contentMargin * 2 - headerHeight - contentSpacing) / cellHeight))
+  readonly property int gridRows: Math.max(2, Math.min(maxGridRows, Math.ceil(displayModel.count / columns)))
+  readonly property int dynamicCardHeight: Math.min(maxCardHeight, contentMargin * 2 + headerHeight + contentSpacing + gridRows * cellHeight)
 
   // ---- wallpaper preview -------------------------------------------------
   // Same pane as the menu clone: the current wallpaper sits beside the emoji
@@ -54,9 +62,9 @@ Item {
   property string previewPath: ""
   property string previewTheme: ""
   readonly property bool previewVideo: Util.isVideoPath(root.previewPath)
-  property int previewWidth: Style.space(300)
+  property int previewWidth: Style.space(320)
   property int previewGap: Style.space(12)
-  readonly property bool previewVisible: panel.width - Style.gapsOut * 2 >= root.cardWidth + root.previewGap + root.previewWidth
+  readonly property bool previewVisible: root.sharedCardWidth > root.previewGap + root.previewWidth + Style.space(280)
 
   function prettyThemeName(raw) {
     return String(raw || "").split(/[-_]/).map(function(part) {

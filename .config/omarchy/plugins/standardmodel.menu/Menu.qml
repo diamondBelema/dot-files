@@ -154,7 +154,13 @@ Item {
   property int dividerHeight: Style.space(17)
   property bool searchDivider: false
   property int layoutSerial: 0
-  property int cardWidth: Math.min(root.dmenuActive ? Style.space(root.dmenuWidth) : ((root.activeMenu === "trigger.capture.screenrecord" || root.activeMenu === "appearance.font" || root.activeMenu === "update.kernel") ? Style.space(520) : Style.space(300)), panel.width - Style.gapsOut * 2)
+  // One outer width for the whole menu family (menu, app grid, emojis,
+  // clipboard). The card is that width minus the wallpaper rail; the rail
+  // itself is a fixed size. Height stays driven by each page's content.
+  readonly property int sharedCardWidth: Math.min(Style.space(1000), panel.width - Style.gapsOut * 2)
+  property int cardWidth: root.dmenuActive
+    ? Math.min(Style.space(root.dmenuWidth), panel.width - Style.gapsOut * 2)
+    : root.sharedCardWidth - (root.previewVisible ? root.previewGap + root.previewWidth : 0)
   property int visibleRowsHeight: root.dmenuActive ? dmenuRowListHeight(layoutSerial, displayModel.count, filterText) : rowListHeight(layoutSerial, displayModel.count, filterText, searchDivider)
   property int cardHeight: root.dmenuActive
     ? Math.min(contentMargin * 2 + headerHeight + (mode === "input" ? 0 : contentSpacing + visibleRowsHeight), panel.height - Style.gapsOut * 2)
@@ -173,7 +179,7 @@ Item {
   property int previewGap: Style.space(12)
   // Drop the preview rather than push the card past the screen edges, and
   // leave select/input pickers at their usual width.
-  readonly property bool previewVisible: !root.dmenuActive && panel.width - Style.gapsOut * 2 >= root.cardWidth + root.previewGap + root.previewWidth
+  readonly property bool previewVisible: !root.dmenuActive && root.sharedCardWidth > root.previewGap + root.previewWidth + Style.space(300)
 
   // Resolve the current wallpaper on each open. `readlink -f` follows the
   // state symlink a theme switch repoints; the theme name labels the photo.
