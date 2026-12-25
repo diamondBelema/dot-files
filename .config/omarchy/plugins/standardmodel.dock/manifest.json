@@ -10,7 +10,8 @@
     "menu"
   ],
   "entryPoints": {
-    "service": "Dock.qml"
+    "service": "Dock.qml",
+    "menu": "Dock.qml"
   },
   "omarchy": {
     "clonedFrom": "omarchy.dock"

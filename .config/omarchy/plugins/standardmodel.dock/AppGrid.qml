@@ -33,10 +33,11 @@ Item {
 
   readonly property int iconSize: Math.round(56 * Style.fontScale)
   readonly property int labelHeight: Math.ceil(labelMetrics.height) * 2
+  readonly property int versionHeight: Math.ceil(versionMetrics.height)
   readonly property int cellGutter: Style.spacing.sm
   readonly property int cellPadding: Style.spacing.lg
   readonly property int cellWidth: Math.round(iconSize * 2.2)
-  readonly property int cellHeight: cellPadding * 2 + iconSize + Style.spacing.md + labelHeight
+  readonly property int cellHeight: cellPadding * 2 + iconSize + Style.spacing.md + labelHeight + Style.spacing.xs + versionHeight
   readonly property int maxColumns: 5
   readonly property int visibleRows: 4
   readonly property int borderWidth: Math.max(1, Style.space(2))
@@ -85,25 +86,14 @@ Item {
     previewProc.running = true
   }
 
-  Process {
-    id: previewProc
-    property string collected: ""
-    stdout: SplitParser {
-      onRead: function(data) { previewProc.collected += data + "\n" }
-    }
-    onExited: function() {
-      var lines = previewProc.collected.split("\n")
-      root.previewPath = String(lines[0] || "").trim()
-      root.previewTheme = String(lines[1] || "").trim()
-      previewProc.collected = ""
-    }
-  }
-
   Component.onCompleted: root.refreshWallpaper()
 
   function open() {
     root.selectedIndex = 0
-    if (root.appLibrary) root.appLibrary.refreshIcons()
+    if (root.appLibrary) {
+      if (typeof root.appLibrary.refreshIcons === "function") root.appLibrary.refreshIcons()
+      if (typeof root.appLibrary.refreshVersions === "function") root.appLibrary.refreshVersions()
+    }
     // The cells from last time are reused when nothing changed, so the grid
     // opens with its icons already drawn.
     if (root.appsStale || root.filterText !== "" || root.apps.length === 0) {
@@ -157,7 +147,9 @@ Item {
   function confirmUninstall() {
     var entry = root.uninstallEntry
     root.uninstallEntry = null
-    root.close()
+    // The grid stays open: the app drops out of it once it is gone, and only
+    // an uninstall that needs a terminal closes it.
+    Qt.callLater(function() { keyCatcher.forceActiveFocus() })
     if (entry && root.appLibrary) root.appLibrary.remove(entry.id, root.appLibrary.entryName(entry))
   }
 
@@ -177,6 +169,14 @@ Item {
     root.apps = rows.map(function(row) { return row.entry })
     root.selectedIndex = Math.max(0, Math.min(root.selectedIndex, root.apps.length - 1))
     grid.positionViewAtBeginning()
+  }
+
+  // Apps came or went while the grid is open: keep the user where they were.
+  function refresh() {
+    var position = grid.contentY
+    root.rebuild()
+    grid.forceLayout()
+    grid.contentY = Math.max(0, Math.min(position, grid.contentHeight - grid.height))
   }
 
   function setFilter(text) {
@@ -205,6 +205,12 @@ Item {
     font.pixelSize: Style.font.body
   }
 
+  FontMetrics {
+    id: versionMetrics
+    font.family: Style.font.menuFamily
+    font.pixelSize: Style.font.caption
+  }
+
   // Apps installed or removed while the grid is closed are picked up when it
   // next opens.
   property bool appsStale: false
@@ -212,8 +218,26 @@ Item {
   Connections {
     target: root.appLibrary
     function onAppsChanged() {
-      if (root.opened) root.rebuild()
+      if (root.opened) root.refresh()
       else root.appsStale = true
+    }
+    function onRemovalNeedsTerminal() {
+      if (root.opened) root.close()
+    }
+  }
+
+  // First line: the resolved wallpaper path. Second: the theme name.
+  Process {
+    id: previewProc
+    property string collected: ""
+    stdout: SplitParser {
+      onRead: function(data) { previewProc.collected += data + "\n" }
+    }
+    onExited: function() {
+      var lines = previewProc.collected.split("\n")
+      root.previewPath = String(lines[0] || "").trim()
+      root.previewTheme = String(lines[1] || "").trim()
+      previewProc.collected = ""
     }
   }
 
@@ -360,6 +384,7 @@ Item {
 
           GridView {
             id: grid
+            objectName: "appGrid"
             anchors.fill: parent
             model: root.apps
             clip: true
@@ -367,15 +392,22 @@ Item {
             cellHeight: root.cellHeight
             boundsBehavior: Flickable.StopAtBounds
 
+            // Mouse wheels keep the grid's own scrolling.
+            WheelHandler {
+              acceptedDevices: PointerDevice.TouchPad
+              target: null
+              onWheel: function(event) {
+                var bottom = grid.originY + Math.max(0, grid.contentHeight - grid.height)
+                grid.contentY = Math.max(grid.originY, Math.min(bottom, grid.contentY - event.pixelDelta.y * Style.touchpadScrollFactor))
+              }
+            }
+
             delegate: Item {
               id: cell
 
               required property int index
               required property var modelData
               readonly property bool selected: index === root.selectedIndex
-              property point pressPoint
-              // A press that wanders is a drag in the making, not a click.
-              property bool moved: false
 
               width: root.cellWidth
               height: root.cellHeight
@@ -423,34 +455,59 @@ Item {
                 elide: Text.ElideRight
               }
 
-              MouseArea {
-                anchors.fill: parent
-                hoverEnabled: true
+              // The focused app reveals its version beneath its name.
+              Text {
+                anchors.top: label.bottom
+                anchors.topMargin: Style.spacing.xs * 2
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: label.width
+                visible: cell.selected
+                textFormat: Text.PlainText
+                text: root.appLibrary && typeof root.appLibrary.version === "function" ? root.appLibrary.version(cell.modelData) : ""
+                color: Commons.Color.menu.text
+                opacity: 0.58
+                font.family: Style.font.menuFamily
+                font.pixelSize: Style.font.caption
+                horizontalAlignment: Text.AlignHCenter
+                elide: Text.ElideRight
+              }
+
+              HoverHandler {
+                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
                 cursorShape: Qt.PointingHandCursor
+                onHoveredChanged: if (hovered && !root.dragging && !root.menuEntry) root.selectedIndex = cell.index
+              }
+
+              DragHandler {
+                // Touch and pen drags belong to the scrolling grid.
+                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                target: null
+                grabPermissions: PointerHandler.CanTakeOverFromItems
+
+                function moveTo(point) {
+                  root.dragTo(cell.modelData, panel.contentItem.mapFromItem(null, point.x, point.y))
+                }
+
+                onCentroidChanged: if (active) moveTo(centroid.scenePosition)
+                onGrabChanged: function(transition, point) {
+                  if (transition === PointerDevice.GrabExclusive) moveTo(point.scenePosition)
+                  else if (transition === PointerDevice.UngrabExclusive && root.dragging) root.dropDrag()
+                  else if (transition === PointerDevice.CancelGrabExclusive && root.dragging) root.close()
+                }
+              }
+
+              TapHandler {
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
-                // The grid would otherwise take a dragging press for a scroll.
-                preventStealing: true
-                onContainsMouseChanged: if (containsMouse && !root.dragging) root.selectedIndex = cell.index
-                onPressed: function(event) {
-                  cell.moved = false
-                  cell.pressPoint = Qt.point(event.x, event.y)
-                }
-                onPositionChanged: function(event) {
-                  if (!(pressedButtons & Qt.LeftButton)) return
-                  if (!cell.moved && Math.hypot(event.x - cell.pressPoint.x, event.y - cell.pressPoint.y) > Style.space(4)) cell.moved = true
-                  if (cell.moved) root.dragTo(cell.modelData, cell.mapToItem(panel.contentItem, event.x, event.y))
-                }
-                onReleased: function(event) {
-                  if (root.dragging && event.button === Qt.LeftButton) root.dropDrag()
-                }
-                onCanceled: if (root.dragging) root.close()
-                onClicked: function(event) {
-                  if (cell.moved) return
-                  if (event.button === Qt.RightButton) {
-                    root.openMenu(cell.modelData, cell.mapToItem(panel.contentItem, event.x, event.y))
+                onTapped: function(point, button) {
+                  root.selectedIndex = cell.index
+                  if (button === Qt.RightButton) {
+                    root.openMenu(cell.modelData, panel.contentItem.mapFromItem(null, point.scenePosition.x, point.scenePosition.y))
                     return
                   }
-                  root.menuEntry = null
+                  if (root.menuEntry) {
+                    root.menuEntry = null
+                    return
+                  }
                   root.launch(cell.index)
                 }
               }
@@ -598,6 +655,7 @@ Item {
     // Right-click on an app: open it, or keep it in the dock or take it out.
     BorderSurface {
       id: menu
+      objectName: "appGridMenu"
 
       readonly property var entry: root.menuEntry
       readonly property bool pinned: !!entry && !!root.dock && root.dock.isPinned(String(entry.id || ""))
@@ -614,6 +672,12 @@ Item {
       color: Commons.Color.popups.background
       borderSpec: Border.surfaceSpec("popups", "border", Commons.Color.popups.border, Style.normalBorderWidth)
       padding: Style.spacing.sm
+
+      MouseArea {
+        anchors.fill: parent
+        hoverEnabled: true
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+      }
 
       Column {
         id: menuColumn

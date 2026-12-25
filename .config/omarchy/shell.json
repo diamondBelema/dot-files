@@ -1,6 +1,6 @@
 {
   "bar": {
-    "background": "opaque",
+    "background": "glassy",
     "id": "standardmodel.bar",
     "layout": {
       "center": [
@@ -13,7 +13,7 @@
       ],
       "centerBegin": [
         {
-          "id": "omarchy.indicators"
+          "id": "standardmodel.indicators"
         }
       ],
       "centerEnd": [
@@ -73,6 +73,9 @@
           "id": "omarchy.network"
         },
         {
+          "id": "omarchy.mv7plus"
+        },
+        {
           "id": "omarchy.audio"
         },
         {
@@ -106,7 +109,7 @@
   ],
   "dock": {
     "pinned": [
-      "org.gnome.Nautilus",
+      "folio",
       "chromium",
       "foot",
       "omacalc",
@@ -114,7 +117,8 @@
       "X",
       "YouTube"
     ],
-    "position": "bottom"
+    "position": "bottom",
+    "visibility": "hidden"
   },
   "idle": {
     "lock": 300,

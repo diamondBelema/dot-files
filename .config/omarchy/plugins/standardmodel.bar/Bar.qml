@@ -42,6 +42,7 @@ Item {
   // killing the entire shell. Hidden panels stay mapped but park off-screen
   // without an exclusion zone; updated by the FileView watcher further down.
   property bool barHidden: false
+  readonly property bool sessionLocked: !!(root.shell && root.shell.sessionLocked)
   property string home: Quickshell.env("HOME")
   property string stateHome: home + "/.local/state"
   property string omarchyConfigDir: home + "/.config/omarchy"
@@ -221,7 +222,13 @@ Item {
 
   Component {
     id: pluginBarApiComponent
-    PluginBarApi { }
+    PluginBarApi {
+      // The custom bar still exposes its hover-reveal state to plugins; the
+      // stock 4.6 API facade no longer declares these fields.
+      property bool centerSectionRevealHeld: false
+      property bool centerHoverRevealSuppressed: false
+      property var _setCenterHoverRevealSuppressed: null
+    }
   }
 
   function publicLayoutConfig() {
@@ -241,7 +248,9 @@ Item {
     api.transparent = Qt.binding(function() { return root.transparent })
     api.foregroundAnimationEnabled = Qt.binding(function() { return root.foregroundAnimationEnabled })
     api.centerSectionRevealHeld = Qt.binding(function() { return root.centerSectionRevealHeld })
-    api._centerHoverRevealSuppressed = Qt.binding(function() { return root.centerHoverRevealSuppressed })
+    api.centerHoverRevealSuppressed = Qt.binding(function() { return root.centerHoverRevealSuppressed })
+    api.barHidden = Qt.binding(function() { return root.barHidden })
+    api.sessionLocked = Qt.binding(function() { return root.sessionLocked })
     api.traySectionDragActive = Qt.binding(function() { return root.traySectionDragActive })
     api.traySectionPopoutOpen = Qt.binding(function() { return root.traySectionPopoutOpen })
     root.syncPluginBarApiObjects(api)
@@ -346,6 +355,81 @@ Item {
     root.syncPluginBarApiObjects(pluginBarApis[String(pluginId || "")])
   }
 
+  // The custom bar's shell is a scoped bar facade rather than ShellRoot, so it
+  // has no pluginShellForId(). Its bar-entry shells carry widget controls but
+  // no first-party service proxies, which indicators such as StayAwake, Dnd,
+  // NightLight and RemoteSession need. Re-expose the bar's allowed service
+  // lookup alongside the entry shell without widening any other capability.
+  Component {
+    id: pluginWidgetShellComponent
+
+    QtObject {
+      id: widgetShell
+
+      property var base: null
+      property var barShell: null
+
+      readonly property var appLibrary: base ? base.appLibrary : null
+      readonly property var bar: base ? base.bar : null
+      readonly property var barConfig: base ? base.barConfig : ({})
+      readonly property var idleConfig: base ? base.idleConfig : ({})
+      readonly property bool sessionLocked: base ? base.sessionLocked === true : false
+
+      function serviceFor(id) {
+        return base && typeof base.serviceFor === "function" ? base.serviceFor(id) : null
+      }
+      function firstPartyServiceFor(id) {
+        return barShell && typeof barShell.firstPartyServiceFor === "function"
+          ? barShell.firstPartyServiceFor(id) : null
+      }
+      function pluginShellForBarEntry(ownerId, moduleName) {
+        return base && typeof base.pluginShellForBarEntry === "function"
+          ? base.pluginShellForBarEntry(ownerId, moduleName) : null
+      }
+      function summon(id, payloadJson) {
+        return base && typeof base.summon === "function" ? base.summon(id, payloadJson) : false
+      }
+      function hide(id) {
+        return base && typeof base.hide === "function" ? base.hide(id) : false
+      }
+      function toggle(id, payloadJson) {
+        return base && typeof base.toggle === "function" ? base.toggle(id, payloadJson) : false
+      }
+      function isPluginOpen(id) {
+        return base && typeof base.isPluginOpen === "function" ? base.isPluginOpen(id) : false
+      }
+      function updateEntryInline(id, settings) {
+        return base && typeof base.updateEntryInline === "function"
+          ? base.updateEntryInline(id, settings) : false
+      }
+      function mutateShellConfig(mutator) {
+        return base && typeof base.mutateShellConfig === "function"
+          ? base.mutateShellConfig(mutator) : false
+      }
+    }
+  }
+
+  property var pluginWidgetShells: ({})
+
+  function widgetPluginShell(shellKey, base) {
+    if (!base) return null
+    var cacheKey = String(shellKey || "")
+    var cached = root.pluginWidgetShells[cacheKey]
+    if (cached && cached.base === base && cached.barShell === root.shell) return cached
+
+    var bridge = pluginWidgetShellComponent.createObject(null, {
+      base: base,
+      barShell: root.shell
+    })
+    if (!bridge) return base
+
+    var next = ({})
+    for (var id in root.pluginWidgetShells) next[id] = root.pluginWidgetShells[id]
+    next[cacheKey] = bridge
+    root.pluginWidgetShells = next
+    return bridge
+  }
+
   function pluginBarApiFor(pluginId, moduleName, registered) {
     var key = String(pluginId || "")
     if (!key) return null
@@ -359,7 +443,8 @@ Item {
       // Replacement bars receive a service-less entry facade. Giving an
       // untrusted bar a generic facade factory would let it retrieve another
       // third-party plugin's live service object.
-      pluginShell = root.shell.pluginShellForBarEntry(key, moduleName)
+      pluginShell = root.widgetPluginShell(key + ":" + moduleName,
+        root.shell.pluginShellForBarEntry(key, moduleName))
     }
 
     if (pluginBarApis[key]) {
@@ -451,6 +536,11 @@ Item {
         pluginBarApis[id].destroy()
     }
     pluginBarApis = ({})
+    for (var shellKey in pluginWidgetShells) {
+      var bridge = pluginWidgetShells[shellKey]
+      if (bridge && typeof bridge.destroy === "function") bridge.destroy()
+    }
+    pluginWidgetShells = ({})
   }
 
   function registerClickTarget(target) {
@@ -1720,7 +1810,7 @@ Item {
     // before it maps (see BarModel.cutoutPending), so it maps at its floor
     // instead of growing once the windows are laid out. The wait ends once, for
     // good: when the mode settles it, or after two seconds without one.
-    visible: !remapGuard.remapping && (cutoutWaitOver || !cutoutPending)
+    visible: cutoutWaitOver || !cutoutPending
     // An explicit zone instead of Auto: the reserved area stays the strip's
     // thickness though the window spans its screen.
     exclusionMode: root.barHidden ? ExclusionMode.Ignore : ExclusionMode.Normal
@@ -1737,11 +1827,6 @@ Item {
     // the slot's window, which is not this PanelWindow object itself.
     readonly property bool dragActive: (root.barDragSource !== null && root.sameWindow(root.barDragWindow, barWindow)) ||
       (root.barMoveActive && root.sameWindow(root.barMoveWindow, barWindow))
-
-    ScreenMoveRemap {
-      id: remapGuard
-      window: barWindow
-    }
 
     // Parked by the whole surface, which spans its screen, so none of it
     // stays on screen: not the strip, however thick a notch floor makes it,
@@ -2640,15 +2725,25 @@ DelegateChoice {
             property real hPad: Style.space(10)
             property real vPad: Style.space(4)
 
-            // Invincible: show if widget exists (has widgetKey). 
-            // Only hide when widgetWidth is 0 AFTER initial load (truly empty like system-update with no updates).
-            // During initial load: widgetWidth=0 but we show pill with barSize height as fallback.
+            // Show a loading pill until the widget exists, then follow its
+            // real visibility/size. A widget that hides itself (like mv7plus
+            // with no Shure mic connected) must not leave an empty pill behind.
+            property bool loaded: !!(slotItem && slotItem.activeItem)
             property bool hasContent: slotItem && slotItem.widgetWidth > 0
-            visible: true
 
-            // Use widgetWidth when available, otherwise fallback to barSize during loading
-            implicitWidth: slotItem ? (slotItem.widgetWidth > 0 ? slotItem.widgetWidth + hPad * 2 : root.barSize + hPad * 2) : 0
-            implicitHeight: slotItem ? (slotItem.widgetHeight > 0 ? slotItem.widgetHeight + vPad * 2 : root.barSize + vPad * 2) : 0
+            // Keep the wrapper itself visible: hiding an ancestor also makes
+            // the widget inside report visible=false, so hasContent would
+            // stay false and the pill could never come back when it has
+            // content again. Collapse and fade it instead.
+            visible: true
+            opacity: !loaded || hasContent ? 1 : 0
+
+            implicitWidth: loaded
+              ? (hasContent ? slotItem.widgetWidth + hPad * 2 : 0)
+              : (slotItem ? root.barSize + hPad * 2 : 0)
+            implicitHeight: loaded
+              ? (hasContent ? slotItem.widgetHeight + vPad * 2 : 0)
+              : (slotItem ? root.barSize + vPad * 2 : 0)
 
             Layout.preferredWidth: implicitWidth
             Layout.preferredHeight: implicitHeight

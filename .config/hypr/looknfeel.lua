@@ -51,3 +51,12 @@ hl.config({
 --     column_width = 0.97,
 --   },
 -- })
+
+-- The 4.6 default shows Hyprland's ANR dialog after only three missed pings,
+-- which fires on busy Chromium windows and offers to terminate them. Disable
+-- the dialog so a slow page load cannot turn into a killed browser.
+hl.config({
+  misc = {
+    enable_anr_dialog = false,
+  },
+})

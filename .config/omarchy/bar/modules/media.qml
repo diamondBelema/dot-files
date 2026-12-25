@@ -145,7 +145,7 @@ BarWidget {
       font.family: root.fontFamily
       font.pixelSize: Style.font.body
       Behavior on color {
-        enabled: !root.bar || root.bar.foregroundAnimationEnabled
+        enabled: !root.bar || root.bar.foregroundAnimationEnabled !== false
         ColorAnimation { duration: Style.duration(160) }
       }
     }
@@ -264,8 +264,8 @@ BarWidget {
           width: Style.space(72)
           height: Style.space(72)
           radius: Style.spacing.labelGap
-          color: Style.normalFillFor(root.bar.foreground, Commons.Color.accent)
-          borderSpec: Border.controlSpec("normal", root.bar.foreground, Commons.Color.accent)
+          color: Style.normalFillFor(root.barForeground, Commons.Color.accent)
+          borderSpec: Border.controlSpec("normal", root.barForeground, Commons.Color.accent)
 
           SizedImage {
             anchors.fill: parent
@@ -279,8 +279,8 @@ BarWidget {
             anchors.centerIn: parent
             visible: !root.activePlayer || !root.activePlayer.trackArtUrl
             text: "󰝚"
-            color: root.bar.foreground
-            font.family: root.bar.fontFamily
+            color: root.barForeground
+            font.family: root.fontFamily
             font.pixelSize: Style.font.displayLarge
           }
         }
@@ -293,8 +293,8 @@ BarWidget {
           Text {
             textFormat: Text.PlainText
             text: root.title || I18n.t("media.nothingPlaying")
-            color: root.bar.foreground
-            font.family: root.bar.fontFamily
+            color: root.barForeground
+            font.family: root.fontFamily
             font.pixelSize: Style.font.subtitle
             font.bold: true
             elide: Text.ElideRight
@@ -304,8 +304,8 @@ BarWidget {
           Text {
             textFormat: Text.PlainText
             text: root.artist
-            color: Qt.darker(root.bar.foreground, 1.3)
-            font.family: root.bar.fontFamily
+            color: Qt.darker(root.barForeground, 1.3)
+            font.family: root.fontFamily
             font.pixelSize: Style.font.body
             elide: Text.ElideRight
             width: parent.width
@@ -315,8 +315,8 @@ BarWidget {
           Text {
             textFormat: Text.PlainText
             text: root.album
-            color: Qt.darker(root.bar.foreground, 1.6)
-            font.family: root.bar.fontFamily
+            color: Qt.darker(root.barForeground, 1.6)
+            font.family: root.fontFamily
             font.pixelSize: Style.font.caption
             elide: Text.ElideRight
             width: parent.width
@@ -326,8 +326,8 @@ BarWidget {
           Text {
             textFormat: Text.PlainText
             text: root.identity
-            color: Qt.darker(root.bar.foreground, 1.8)
-            font.family: root.bar.fontFamily
+            color: Qt.darker(root.barForeground, 1.8)
+            font.family: root.fontFamily
             font.pixelSize: Style.font.caption
             elide: Text.ElideRight
             width: parent.width
@@ -357,7 +357,7 @@ BarWidget {
               width: parent.width
               height: Style.space(3)
               radius: height / 2
-              color: Util.alpha(root.bar.foreground, 0.16)
+              color: Util.alpha(root.barForeground, 0.16)
             }
 
             Rectangle {
@@ -365,7 +365,7 @@ BarWidget {
               width: parent.width * root.progress
               height: Style.space(3)
               radius: height / 2
-              color: root.bar.foreground
+              color: root.barForeground
               opacity: 0.85
             }
 
@@ -394,8 +394,8 @@ BarWidget {
               Text {
                 textFormat: Text.PlainText
                 text: root.timeText(root.position)
-                color: Qt.darker(root.bar.foreground, 1.4)
-                font.family: root.bar.fontFamily
+                color: Qt.darker(root.barForeground, 1.4)
+                font.family: root.fontFamily
                 font.pixelSize: Style.font.caption
               }
             }
@@ -404,8 +404,8 @@ BarWidget {
               textFormat: Text.PlainText
               anchors.right: parent.right
               text: root.timeText(root.length)
-              color: Qt.darker(root.bar.foreground, 1.4)
-              font.family: root.bar.fontFamily
+              color: Qt.darker(root.barForeground, 1.4)
+              font.family: root.fontFamily
               font.pixelSize: Style.font.caption
             }
           }
@@ -420,7 +420,7 @@ BarWidget {
 
         Button {
           iconText: "󰒮"
-          foreground: root.bar.foreground
+          foreground: root.barForeground
           horizontalPadding: Style.spacing.controlPaddingX
           verticalPadding: Style.spacing.controlPaddingY
           enabled: root.activePlayer && root.activePlayer.canGoPrevious
@@ -430,7 +430,7 @@ BarWidget {
 
         Button {
           iconText: root.isPlaying ? "󰏤" : "󰐊"
-          foreground: root.bar.foreground
+          foreground: root.barForeground
           horizontalPadding: Style.spacing.panelGap
           verticalPadding: Style.spacing.controlPaddingY
           iconSize: Style.font.iconLarge
@@ -441,7 +441,7 @@ BarWidget {
 
         Button {
           iconText: "󰒭"
-          foreground: root.bar.foreground
+          foreground: root.barForeground
           horizontalPadding: Style.spacing.controlPaddingX
           verticalPadding: Style.spacing.controlPaddingY
           enabled: root.activePlayer && root.activePlayer.canGoNext
@@ -455,7 +455,7 @@ BarWidget {
         width: parent.width
         height: Style.space(64)
         radius: Style.spacing.labelGap
-        color: Util.alpha(root.bar.foreground, 0.05)
+        color: Util.alpha(root.barForeground, 0.05)
         borderSpec: Border.none()
         visible: root.cavaInstalled
 
@@ -482,7 +482,7 @@ BarWidget {
                   anchors.horizontalCenter: parent.horizontalCenter
                   width: parent.width
                   radius: width / 2
-                  color: root.bar.foreground
+                  color: root.barForeground
                   opacity: 0.8
                   height: {
                     var value = index < root.bars.length ? root.bars[index] : 0
@@ -498,7 +498,7 @@ BarWidget {
 
       PanelSeparator {
         visible: root.sourcePlayers.length > 1
-        foreground: root.bar.foreground
+        foreground: root.barForeground
       }
 
       Column {
@@ -522,8 +522,8 @@ BarWidget {
             width: sourceList.width
             height: sourceInner.implicitHeight + Style.space(10)
             radius: Style.spacing.labelGap
-            color: selected ? Style.selectedFillFor(root.bar.foreground, Commons.Color.accent) : "transparent"
-            borderSpec: selected ? Border.controlSpec("normal", root.bar.foreground, Commons.Color.accent) : Border.none()
+            color: selected ? Style.selectedFillFor(root.barForeground, Commons.Color.accent) : "transparent"
+            borderSpec: selected ? Border.controlSpec("normal", root.barForeground, Commons.Color.accent) : Border.none()
 
             Row {
               id: sourceInner
@@ -537,8 +537,8 @@ BarWidget {
               Text {
                 textFormat: Text.PlainText
                 text: sourceRow.player && sourceRow.player.isPlaying ? "󰏤" : "󰐊"
-                color: root.bar.foreground
-                font.family: root.bar.fontFamily
+                color: root.barForeground
+                font.family: root.fontFamily
                 font.pixelSize: Style.font.body
                 width: Style.space(18)
                 horizontalAlignment: Text.AlignHCenter
@@ -553,8 +553,8 @@ BarWidget {
                 Text {
                   textFormat: Text.PlainText
                   text: sourceRow.sourceTitle
-                  color: root.bar.foreground
-                  font.family: root.bar.fontFamily
+                  color: root.barForeground
+                  font.family: root.fontFamily
                   font.pixelSize: Style.font.bodySmall
                   font.bold: sourceRow.selected
                   elide: Text.ElideRight
@@ -564,8 +564,8 @@ BarWidget {
                 Text {
                   textFormat: Text.PlainText
                   text: sourceRow.sourceDetail
-                  color: Qt.darker(root.bar.foreground, 1.5)
-                  font.family: root.bar.fontFamily
+                  color: Qt.darker(root.barForeground, 1.5)
+                  font.family: root.fontFamily
                   font.pixelSize: Style.font.caption
                   elide: Text.ElideRight
                   width: parent.width
